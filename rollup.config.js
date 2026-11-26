@@ -18,5 +18,5 @@ export default {
             inlineDynamicImports: true
         }
     ],
-    external: [/^@flystorage\//, /^@aws-sdk\//, /^node:/, 'sharp']
+    external: [/^@flystorage\//, /^@aws-sdk\//, /^node:/, /^file-type/, 'sharp']
 };

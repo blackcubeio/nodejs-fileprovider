@@ -4,15 +4,23 @@
  * @link https://www.blackcube.io
  */
 
+import type { Readable } from 'node:stream';
 import { S3Client } from '@aws-sdk/client-s3';
 import type { S3ClientConfig } from '@aws-sdk/client-s3';
 import { AwsS3StorageAdapter } from '@flystorage/aws-s3';
 import { FileStorage, Visibility as StorageVisibility } from '@flystorage/file-storage';
-import type { StorageAdapter } from '@flystorage/file-storage';
+import type {
+    CopyFileOptions,
+    CreateDirectoryOptions,
+    MoveFileOptions,
+    StatEntry,
+    StorageAdapter,
+    WriteOptions,
+} from '@flystorage/file-storage';
 import { LocalStorageAdapter, PortableUnixVisibilityConversion } from '@flystorage/local-fs';
-import { FileProviderAlias, FilesystemType } from './file-provider.enums';
+import { FileProviderAlias, FilesystemType, MediaType, Visibility } from './file-provider.enums';
 import { FileProviderError } from './file-provider.errors';
-import type { IFileProviderOptions, IFilesystemConfig, IS3FilesystemConfig } from './file-provider.interfaces';
+import type { IFileProviderOptions, IFilesystemConfig, IListEntry, IS3FilesystemConfig } from './file-provider.interfaces';
 
 /**
  * Several filesystems under aliases — the port of `Blackcube\FileProvider\FileProvider`. A path carries its alias as a
@@ -127,6 +135,279 @@ export class FileProvider {
         return path.startsWith(`${this.tempAlias}/`);
     }
 
+    async fileExists(path: string): Promise<boolean> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        return await filesystem.fileExists(relativePath);
+    }
+
+    async directoryExists(path: string): Promise<boolean> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        return await filesystem.directoryExists(relativePath);
+    }
+
+    /**
+     * Whether the path is a file or a directory.
+     */
+    async has(path: string): Promise<boolean> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+        let has = await filesystem.fileExists(relativePath);
+
+        if (has === false) {
+            has = await filesystem.directoryExists(relativePath);
+        }
+
+        return has;
+    }
+
+    /**
+     * The whole content of a file. A directory reads as an empty content, as in the PHP.
+     */
+    async read(path: string): Promise<Buffer> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+        let contents: Buffer;
+
+        try {
+            contents = await filesystem.readToBuffer(relativePath);
+        } catch (error: unknown) {
+            const isDirectory = await filesystem.directoryExists(relativePath);
+            if (isDirectory === false) {
+                throw error;
+            }
+            contents = Buffer.alloc(0);
+        }
+
+        return contents;
+    }
+
+    /**
+     * The content of a file as a stream: the caller closes it.
+     */
+    async readStream(path: string): Promise<Readable> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        return await filesystem.read(relativePath);
+    }
+
+    /**
+     * Write a file: the parent directories are created, an existing file is replaced.
+     */
+    async write(path: string, contents: string | Uint8Array, config: WriteOptions = {}): Promise<void> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+        const body = typeof contents === 'string' ? contents : Buffer.from(contents);
+
+        await filesystem.write(relativePath, body, config);
+    }
+
+    async writeStream(path: string, stream: Readable, config: WriteOptions = {}): Promise<void> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        await filesystem.write(relativePath, stream, config);
+    }
+
+    /**
+     * Delete a file; a missing file is not an error.
+     */
+    async delete(path: string): Promise<void> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        await filesystem.deleteFile(relativePath);
+    }
+
+    /**
+     * Delete a directory and everything in it; a path that is a file is left untouched.
+     */
+    async deleteDirectory(path: string): Promise<void> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+        const isFile = await filesystem.fileExists(relativePath);
+
+        if (isFile === false) {
+            await filesystem.deleteDirectory(relativePath);
+        }
+    }
+
+    async createDirectory(path: string, config: CreateDirectoryOptions = {}): Promise<void> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        await filesystem.createDirectory(relativePath, config);
+    }
+
+    /**
+     * Move a file, from one filesystem to another included: copied by stream, then deleted at the source. Not atomic
+     * between two filesystems.
+     */
+    async move(source: string, destination: string, config: MoveFileOptions = {}): Promise<void> {
+        const [sourceFilesystem, sourcePath] = this.pathFilesystem(source);
+        const [destinationFilesystem, destinationPath] = this.pathFilesystem(destination);
+
+        if (sourceFilesystem === destinationFilesystem) {
+            await sourceFilesystem.moveFile(sourcePath, destinationPath, config);
+        } else {
+            await this.transfer(sourceFilesystem, sourcePath, destinationFilesystem, destinationPath, config);
+            await sourceFilesystem.deleteFile(sourcePath);
+        }
+    }
+
+    /**
+     * Copy a file, from one filesystem to another included.
+     */
+    async copy(source: string, destination: string, config: CopyFileOptions = {}): Promise<void> {
+        const [sourceFilesystem, sourcePath] = this.pathFilesystem(source);
+        const [destinationFilesystem, destinationPath] = this.pathFilesystem(destination);
+
+        if (sourceFilesystem === destinationFilesystem) {
+            await sourceFilesystem.copyFile(sourcePath, destinationPath, config);
+        } else {
+            await this.transfer(sourceFilesystem, sourcePath, destinationFilesystem, destinationPath, config);
+        }
+    }
+
+    /**
+     * The MIME type of a file: told by its content first, by its extension when the content tells nothing.
+     */
+    async mimeType(path: string): Promise<string> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+        let mimeType = await this.contentMimeType(filesystem, relativePath);
+
+        if (mimeType === null) {
+            mimeType = await filesystem.mimeType(relativePath);
+        }
+
+        return mimeType;
+    }
+
+    async fileSize(path: string): Promise<number> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        return await filesystem.fileSize(relativePath);
+    }
+
+    /**
+     * The last modification of a file, in whole seconds.
+     */
+    async lastModified(path: string): Promise<number> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+        const lastModifiedMs = await filesystem.lastModified(relativePath);
+
+        return Math.floor(lastModifiedMs / 1000);
+    }
+
+    async visibility(path: string): Promise<string> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        return await filesystem.visibility(relativePath);
+    }
+
+    async setVisibility(path: string, visibility: string): Promise<void> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+
+        await filesystem.changeVisibility(relativePath, visibility);
+    }
+
+    /**
+     * The entries of a directory; a missing directory or a file lists nothing.
+     */
+    async listContents(path: string, recursive = false): Promise<IListEntry[]> {
+        const [filesystem, relativePath] = this.pathFilesystem(path);
+        const isDirectory = await filesystem.directoryExists(relativePath);
+        let entries: IListEntry[] = [];
+
+        if (isDirectory === true) {
+            const listed = await filesystem.list(relativePath, { deep: recursive }).toArray();
+            entries = await Promise.all(listed.map((entry) => this.listEntry(filesystem, entry)));
+        }
+
+        return entries;
+    }
+
+    /**
+     * An entry of a listing with its size, date and visibility: a filesystem that lists the paths alone is asked for
+     * the rest, entry by entry.
+     */
+    protected async listEntry(filesystem: FileStorage, listed: StatEntry): Promise<IListEntry> {
+        const stat = listed.lastModifiedMs === undefined ? await filesystem.stat(listed.path) : listed;
+        const entry: IListEntry = {
+            type: listed.type,
+            path: listed.path,
+        };
+
+        if (stat.isFile === true && stat.size !== undefined) {
+            entry.size = stat.size;
+        }
+        if (stat.lastModifiedMs !== undefined) {
+            entry.lastModified = Math.floor(stat.lastModifiedMs / 1000);
+        }
+        if (stat.visibility === Visibility.PUBLIC || stat.visibility === Visibility.PRIVATE) {
+            entry.visibility = stat.visibility;
+        }
+
+        return entry;
+    }
+
+    /**
+     * From one filesystem to another: read as a stream on one side, written on the other with the MIME type read at
+     * the source. The stream is closed in every case. A missing source raises before anything is written.
+     */
+    protected async transfer(
+        source: FileStorage,
+        sourcePath: string,
+        destination: FileStorage,
+        destinationPath: string,
+        config: WriteOptions,
+    ): Promise<void> {
+        const sourceExists = await source.fileExists(sourcePath);
+
+        if (sourceExists === false) {
+            throw new FileProviderError(`Unable to read file from location: ${sourcePath}.`);
+        }
+
+        const mimeType = await this.transferMimeType(source, sourcePath);
+        const stream = await source.read(sourcePath);
+
+        try {
+            await destination.write(destinationPath, stream, { ...config, mimeType });
+        } finally {
+            stream.destroy();
+        }
+    }
+
+    /**
+     * The MIME type a transfer carries: the one of the source, the generic type when nothing tells it.
+     */
+    protected async transferMimeType(filesystem: FileStorage, relativePath: string): Promise<string> {
+        let mimeType: string = MediaType.OCTET_STREAM;
+
+        try {
+            const detected = await this.contentMimeType(filesystem, relativePath);
+            mimeType = detected === null ? await filesystem.mimeType(relativePath) : detected;
+        } catch {
+            mimeType = MediaType.OCTET_STREAM;
+        }
+
+        return mimeType;
+    }
+
+    /**
+     * The MIME type the first bytes of a file tell, `null` when they tell nothing.
+     */
+    protected async contentMimeType(filesystem: FileStorage, relativePath: string): Promise<string | null> {
+        const { fileTypeFromStream } = await import('file-type/node');
+        const stream = await filesystem.read(relativePath);
+        let mimeType: string | null = null;
+
+        try {
+            const fileType = await fileTypeFromStream(stream);
+            if (fileType !== undefined) {
+                mimeType = fileType.mime;
+            }
+        } finally {
+            stream.destroy();
+        }
+
+        return mimeType;
+    }
+
     /**
      * The filesystem that serves a path, and the path relative to its root.
      */
@@ -161,7 +442,11 @@ export class FileProvider {
             throw new FileProviderError(`Unknown filesystem type: ${String((config as { type: unknown }).type)}`);
         }
 
-        return new FileStorage(adapter);
+        return new FileStorage(adapter, undefined, {
+            visibility: {
+                directoryVisibility: Visibility.PRIVATE,
+            },
+        });
     }
 
     protected createS3Client(config: IS3FilesystemConfig): S3Client {
