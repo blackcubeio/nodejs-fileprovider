@@ -4,6 +4,7 @@
  * @link https://www.blackcube.io
  */
 
+export { FileProvider } from './file-provider';
 export { FileProviderAlias, FilesystemType, MediaType, Visibility } from './file-provider.enums';
 export { FileProviderError } from './file-provider.errors';
 export {
