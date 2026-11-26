@@ -1,6 +1,6 @@
 {
     "name": "@blackcube/fileprovider",
-    "version": "0.0.0",
+    "version": "1.0.0-beta01",
     "description": "Blackcube file provider: several filesystems under aliases (@blfs, @bltmp), local or S3, image processing and derived files, the port of blackcube/fileprovider",
     "author": "Philippe Gaultier <philippe@blackcube.io>",
     "license": "BSD-3-Clause",
