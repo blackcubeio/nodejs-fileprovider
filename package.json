@@ -1,0 +1,54 @@
+{
+    "name": "@blackcube/fileprovider",
+    "version": "1.0.0-beta01",
+    "description": "Blackcube file provider: several filesystems under aliases (@blfs, @bltmp), local or S3, image processing and derived files, the port of blackcube/fileprovider",
+    "author": "Philippe Gaultier <philippe@blackcube.io>",
+    "license": "BSD-3-Clause",
+    "type": "module",
+    "module": "./dist/index.es.js",
+    "main": "./dist/index.cjs",
+    "types": "./dist/types/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/types/index.d.ts",
+            "import": "./dist/index.es.js",
+            "require": "./dist/index.cjs"
+        }
+    },
+    "files": [
+        "dist"
+    ],
+    "dependencies": {
+        "@aws-sdk/client-s3": "^3.1152.0",
+        "@flystorage/aws-s3": "^1.2.0",
+        "@flystorage/file-storage": "^1.2.2",
+        "@flystorage/local-fs": "^1.2.0"
+    },
+    "devDependencies": {
+        "@rollup/plugin-typescript": "^12.3.0",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^26.6.5",
+        "jest": "^30.5.2",
+        "rimraf": "^6.1.2",
+        "rollup": "^4.53.3",
+        "sharp": "^0.35.5",
+        "ts-jest": "^29.4.14",
+        "tslib": "^2.8.1",
+        "typescript": "^6.0.3"
+    },
+    "peerDependencies": {
+        "sharp": "^0.35.5"
+    },
+    "peerDependenciesMeta": {
+        "sharp": {
+            "optional": true
+        }
+    },
+    "scripts": {
+        "clean": "rimraf ./dist",
+        "build": "rollup -c",
+        "prebuild": "npm run clean && tsc --emitDeclarationOnly",
+        "build:watch": "rollup -cw",
+        "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js"
+    }
+}
