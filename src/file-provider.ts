@@ -4,7 +4,7 @@
  * @link https://www.blackcube.io
  */
 
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { S3Client } from '@aws-sdk/client-s3';
 import type { S3ClientConfig } from '@aws-sdk/client-s3';
 import { AwsS3StorageAdapter } from '@flystorage/aws-s3';
@@ -18,9 +18,29 @@ import type {
     WriteOptions,
 } from '@flystorage/file-storage';
 import { LocalStorageAdapter, PortableUnixVisibilityConversion } from '@flystorage/local-fs';
-import { FileProviderAlias, FilesystemType, MediaType, Visibility } from './file-provider.enums';
+import { FileProviderAlias, FilesystemType, ImageOperation, MediaType, Visibility } from './file-provider.enums';
 import { FileProviderError } from './file-provider.errors';
-import type { IFileProviderOptions, IFilesystemConfig, IListEntry, IS3FilesystemConfig } from './file-provider.interfaces';
+import type {
+    IFileProviderOptions,
+    IFilesystemConfig,
+    IImageOperation,
+    IListEntry,
+    IS3FilesystemConfig,
+} from './file-provider.interfaces';
+import { ImageProcessor } from './image-processor';
+
+/**
+ * The MIME type an extension tells when the content tells nothing, for the image processing.
+ */
+const EXTENSION_MIME_TYPES: Record<string, string> = {
+    jpg: MediaType.JPEG,
+    jpeg: MediaType.JPEG,
+    png: MediaType.PNG,
+    gif: MediaType.GIF,
+    webp: MediaType.WEBP,
+    avif: MediaType.AVIF,
+    svg: MediaType.SVG,
+};
 
 /**
  * Several filesystems under aliases — the port of `Blackcube\FileProvider\FileProvider`. A path carries its alias as a
@@ -28,17 +48,29 @@ import type { IFileProviderOptions, IFilesystemConfig, IListEntry, IS3Filesystem
  * it; a path without a known alias goes to the default filesystem.
  *
  * Where the PHP wraps League Flysystem, this port wraps Flystorage. Two types of filesystem: `local` and `s3`.
+ *
+ * The image methods (`scale`, `cover`, `quality`…) each return a clone that carries one more operation; the stack is
+ * applied by `read`, `readStream`, `write` and `writeStream` when the file is an image the processing takes.
  */
 export class FileProvider {
-    private readonly filesystems = new Map<string, FileStorage>();
+    private filesystems = new Map<string, FileStorage>();
 
     private readonly defaultAlias: string;
 
     private readonly tempAlias: string;
 
+    private readonly imageProcessor: ImageProcessor;
+
+    private operations: IImageOperation[] = [];
+
+    private outputQuality: number | null = null;
+
+    private outputFormat: string | null = null;
+
     constructor(options: IFileProviderOptions) {
         this.defaultAlias = options.defaultAlias ?? FileProviderAlias.FS;
         this.tempAlias = options.tempAlias ?? FileProviderAlias.TMP;
+        this.imageProcessor = new ImageProcessor(options.imageDriver ?? null);
 
         for (const [alias, config] of Object.entries(options.filesystems)) {
             this.addFilesystem(alias, this.createFilesystem(config));
@@ -135,6 +167,85 @@ export class FileProvider {
         return path.startsWith(`${this.tempAlias}/`);
     }
 
+    /**
+     * Resize to fit in the box, proportions kept; one side alone is enough.
+     */
+    scale(width: number | null, height: number | null = null): this {
+        return this.withOperation({ operation: ImageOperation.SCALE, width, height });
+    }
+
+    /**
+     * Resize to fill the box, the overflow cut around the centre.
+     */
+    cover(width: number, height: number): this {
+        return this.withOperation({ operation: ImageOperation.COVER, width, height });
+    }
+
+    /**
+     * Resize to fit in the box and fill the rest with the background.
+     */
+    pad(width: number, height: number, background = '#000000'): this {
+        return this.withOperation({ operation: ImageOperation.PAD, width, height, background });
+    }
+
+    /**
+     * Lay a mark over the image.
+     *
+     * @param image the path of a local file, or its content
+     */
+    watermark(image: string | Buffer, position = 'bottom-right', padding = 10): this {
+        return this.withOperation({ operation: ImageOperation.WATERMARK, image, position, padding });
+    }
+
+    /**
+     * Without `x`, a cover; with `x`, the zone at `(x, y)`.
+     */
+    crop(width: number, height: number, x: number | null = null, y: number | null = null): this {
+        return this.withOperation({ operation: ImageOperation.CROP, width, height, x, y });
+    }
+
+    /**
+     * Rotate counter-clockwise, in degrees.
+     */
+    rotate(angle: number): this {
+        return this.withOperation({ operation: ImageOperation.ROTATE, angle });
+    }
+
+    /**
+     * `horizontal` mirrors left and right; any other value mirrors top and bottom.
+     */
+    flip(direction = 'horizontal'): this {
+        return this.withOperation({ operation: ImageOperation.FLIP, direction });
+    }
+
+    /**
+     * The quality of the encoding; the first call wins.
+     */
+    quality(quality: number): this {
+        const clone = this.clone();
+        clone.outputQuality ??= quality;
+
+        return clone;
+    }
+
+    /**
+     * The output format; the first call wins.
+     */
+    format(format: string): this {
+        const clone = this.clone();
+        clone.outputFormat ??= format;
+
+        return clone;
+    }
+
+    grayscale(): this {
+        return this.withOperation({ operation: ImageOperation.GRAYSCALE });
+    }
+
+    blur(amount = 5): this {
+        return this.withOperation({ operation: ImageOperation.BLUR, amount });
+    }
+
     async fileExists(path: string): Promise<boolean> {
         const [filesystem, relativePath] = this.pathFilesystem(path);
 
@@ -178,6 +289,11 @@ export class FileProvider {
             contents = Buffer.alloc(0);
         }
 
+        if (this.hasProcessing() === true) {
+            const mimeType = await this.contentsMimeType(path, contents);
+            contents = await this.imageProcessor.process(contents, mimeType, this.operations, this.outputQuality, this.outputFormat);
+        }
+
         return contents;
     }
 
@@ -186,24 +302,47 @@ export class FileProvider {
      */
     async readStream(path: string): Promise<Readable> {
         const [filesystem, relativePath] = this.pathFilesystem(path);
+        let stream = await filesystem.read(relativePath);
 
-        return await filesystem.read(relativePath);
+        if (this.hasProcessing() === true) {
+            const mimeType = await this.transferMimeType(filesystem, relativePath);
+            stream = await this.processStream(stream, mimeType);
+        }
+
+        return stream;
     }
 
     /**
      * Write a file: the parent directories are created, an existing file is replaced.
      */
     async write(path: string, contents: string | Uint8Array, config: WriteOptions = {}): Promise<void> {
+        let body: string | Buffer = typeof contents === 'string' ? contents : Buffer.from(contents);
+
+        if (this.hasProcessing() === true) {
+            const buffer = Buffer.from(body);
+            const mimeType = await this.contentsMimeType(path, buffer);
+            body = await this.imageProcessor.process(buffer, mimeType, this.operations, this.outputQuality, this.outputFormat);
+        }
+
         const [filesystem, relativePath] = this.pathFilesystem(path);
-        const body = typeof contents === 'string' ? contents : Buffer.from(contents);
 
         await filesystem.write(relativePath, body, config);
     }
 
+    /**
+     * Write a file from a stream. With image operations stacked, the type of the image is told by the extension of
+     * the path alone.
+     */
     async writeStream(path: string, stream: Readable, config: WriteOptions = {}): Promise<void> {
+        let body = stream;
+
+        if (this.hasProcessing() === true) {
+            body = await this.processStream(stream, this.extensionMimeType(path));
+        }
+
         const [filesystem, relativePath] = this.pathFilesystem(path);
 
-        await filesystem.write(relativePath, stream, config);
+        await filesystem.write(relativePath, body, config);
     }
 
     /**
@@ -406,6 +545,87 @@ export class FileProvider {
         }
 
         return mimeType;
+    }
+
+    /**
+     * A copy of this provider: same filesystems, same stack, each one free to grow on its side.
+     */
+    protected clone(): this {
+        const clone = Object.create(Object.getPrototypeOf(this)) as this;
+
+        Object.assign(clone, this);
+        clone.filesystems = new Map(this.filesystems);
+        clone.operations = [...this.operations];
+
+        return clone;
+    }
+
+    /**
+     * A clone with one more image operation on its stack.
+     */
+    protected withOperation(operation: IImageOperation): this {
+        const clone = this.clone();
+        clone.operations.push(operation);
+
+        return clone;
+    }
+
+    /**
+     * Whether an operation, a quality or a format is stacked on this instance.
+     */
+    protected hasProcessing(): boolean {
+        return this.operations.length > 0 || this.outputQuality !== null || this.outputFormat !== null;
+    }
+
+    /**
+     * The stream of an image, processed: read whole, processed, served again as a stream. A stream that is not a
+     * processable image is returned untouched, unread.
+     */
+    protected async processStream(stream: Readable, mimeType: string): Promise<Readable> {
+        let processed = stream;
+        const isProcessable = await this.imageProcessor.isProcessable(mimeType);
+
+        if (isProcessable === true) {
+            const chunks: Buffer[] = [];
+
+            try {
+                for await (const chunk of stream) {
+                    chunks.push(Buffer.isBuffer(chunk) === true ? chunk : Buffer.from(chunk));
+                }
+            } finally {
+                stream.destroy();
+            }
+
+            const contents = await this.imageProcessor.process(
+                Buffer.concat(chunks),
+                mimeType,
+                this.operations,
+                this.outputQuality,
+                this.outputFormat,
+            );
+            processed = Readable.from([contents]);
+        }
+
+        return processed;
+    }
+
+    /**
+     * The MIME type of a content in hand: told by its first bytes, by the extension of its path otherwise.
+     */
+    protected async contentsMimeType(path: string, contents: Buffer): Promise<string> {
+        const { fileTypeFromBuffer } = await import('file-type/node');
+        const fileType = await fileTypeFromBuffer(contents);
+
+        return fileType === undefined ? this.extensionMimeType(path) : fileType.mime;
+    }
+
+    /**
+     * The MIME type the extension of a path tells: the image types, the generic type for the rest.
+     */
+    protected extensionMimeType(path: string): string {
+        const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+
+        return EXTENSION_MIME_TYPES[extension] ?? MediaType.OCTET_STREAM;
     }
 
     /**
