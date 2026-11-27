@@ -13,6 +13,7 @@ import { ImageFormat } from './file-provider.enums';
 import { FileProviderError } from './file-provider.errors';
 import type { ICacheFileOptions } from './file-provider.interfaces';
 import { phpFloat } from './php-float';
+import { SvgSerializer } from './svg-serializer';
 
 const HASH_LENGTH = 6;
 
@@ -162,6 +163,42 @@ export class CacheFile {
         clone.tokens += `|thumbnail-${clone.thumbnailWidth ?? 0}x${clone.thumbnailHeight ?? 0}`;
 
         return clone;
+    }
+
+    /**
+     * The content of an SVG, to put inline in a page: the options become attributes of its root. The SVG is cached
+     * under its relative path, as it is. Empty without a path or when the stored file does not exist.
+     *
+     * @param options the attributes to set on the root `<svg>`
+     * @param inline `false` for the URL of the cached file instead of its content
+     */
+    async svg(options: Record<string, string> = {}, inline = true): Promise<string> {
+        let svg = '';
+        const path = this.path;
+        const exists = path !== null && path !== '' ? await this.fileProvider.fileExists(path) : false;
+
+        if (path !== null && exists === true) {
+            const [, relativePath] = this.fileProvider.extractPaths(path);
+            const cached = await this.cacheFile(relativePath, async () => await this.fileProvider.read(path));
+
+            if (cached !== null && inline === false) {
+                svg = cached[1];
+            } else if (cached !== null) {
+                svg = (await readFile(cached[0])).toString();
+                if (Object.keys(options).length > 0 && svg !== '') {
+                    svg = new SvgSerializer().withAttributes(svg, options);
+                }
+            }
+        }
+
+        return svg;
+    }
+
+    /**
+     * The URL of the cached SVG.
+     */
+    async svgFile(): Promise<string> {
+        return await this.svg({}, false);
     }
 
     /**
