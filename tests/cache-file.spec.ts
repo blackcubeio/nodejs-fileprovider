@@ -7,14 +7,15 @@
 import { createHash } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import sharp from 'sharp';
 import { CacheFile } from '../src/cache-file';
 import type { FileProvider } from '../src/file-provider';
 import { FileProviderError } from '../src/file-provider.errors';
 import { FilesystemHelper } from './support/filesystem-helper';
-import { fixture, sizeOf, testImage } from './support/image-helper';
+import { fixture, formatOf, hasSharp, sizeOf, testImage } from './support/image-helper';
 
 type Chain = (cacheFile: CacheFile, mark: Buffer) => CacheFile;
+
+const sharpIt = (await hasSharp()) === true ? it : it.skip;
 
 /**
  * What the PHP `CacheFile` gives for a chain of calls on the same files: the URL, and the size and format of the
@@ -242,7 +243,7 @@ describe('CacheFileCest', () => {
         expect(result).toContain('<text>cached</text>');
     });
 
-    it('testThumbnailWithWidthOnlyIsSquare', async () => {
+    sharpIt('testThumbnailWithWidthOnlyIsSquare', async () => {
         const cacheFile = createCacheFile().from('@blfs/image.jpg');
 
         const url = await cacheFile.thumbnail(120).getUrl();
@@ -253,7 +254,7 @@ describe('CacheFileCest', () => {
         expect(size.height).toBe(120);
     });
 
-    it('testThumbnailWithHeightOnlyIsSquare', async () => {
+    sharpIt('testThumbnailWithHeightOnlyIsSquare', async () => {
         const cacheFile = createCacheFile().from('@blfs/image.jpg');
 
         const url = await cacheFile.thumbnail(null, 90).getUrl();
@@ -279,7 +280,7 @@ describe('CacheFileCest', () => {
             await provider.write('@blfs/icons/simple.svg', await fixture('test-simple.svg'));
         });
 
-        it.each(MEASURED)('names the derived file as the PHP does: %s', async (label, path, chain, expectedUrl, width, height, format) => {
+        sharpIt.each(MEASURED)('names the derived file as the PHP does: %s', async (label, path, chain, expectedUrl, width, height, format) => {
             const mark = await fixture('watermark.png');
 
             const url = await chain(createCacheFile().from(path), mark).getUrl();
@@ -290,12 +291,11 @@ describe('CacheFileCest', () => {
 
             if (width !== null && height !== null) {
                 const size = await sizeOf(contents);
-                const metadata = await sharp(contents).metadata();
                 const gap = ONE_PIXEL_GAP.includes(label) === true ? 1 : 0;
 
                 expect(Math.abs(size.width - width)).toBeLessThanOrEqual(gap);
                 expect(Math.abs(size.height - height)).toBeLessThanOrEqual(gap);
-                expect(metadata.format).toBe(format);
+                expect(await formatOf(contents)).toBe(format);
             } else {
                 expect(contents.equals(await provider.read(path))).toBe(true);
             }

@@ -7,7 +7,9 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sharp from 'sharp';
+import { ImageProcessor } from '../../src/image-processor';
+
+type SharpFactory = typeof import('sharp').default;
 
 export interface IPixel {
     red: number;
@@ -22,6 +24,23 @@ export interface IImageSize {
 }
 
 const fixturesPath = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
+
+/**
+ * Whether `sharp` is installed, as the package itself tells it. `sharp` is an optional peer dependency: the cases
+ * that process an image or read one back are skipped without it.
+ */
+export async function hasSharp(): Promise<boolean> {
+    return await new ImageProcessor().isAvailable();
+}
+
+/**
+ * The `sharp` module, imported when an image is read back or made: the helper loads without it.
+ */
+async function sharpFactory(): Promise<SharpFactory> {
+    const module = await import('sharp');
+
+    return module.default;
+}
 
 /**
  * A file of `tests/support/fixtures`.
@@ -41,6 +60,7 @@ export async function testImage(): Promise<Buffer> {
  * The size of an encoded image and its number of frames, read back by decoding it.
  */
 export async function sizeOf(contents: Buffer): Promise<IImageSize> {
+    const sharp = await sharpFactory();
     const metadata = await sharp(contents, { animated: true }).metadata();
     const pages = metadata.pages ?? 1;
 
@@ -52,9 +72,20 @@ export async function sizeOf(contents: Buffer): Promise<IImageSize> {
 }
 
 /**
+ * The format of an encoded image (`jpeg`, `png`, `webp`…), read back by decoding it.
+ */
+export async function formatOf(contents: Buffer): Promise<string> {
+    const sharp = await sharpFactory();
+    const metadata = await sharp(contents).metadata();
+
+    return metadata.format;
+}
+
+/**
  * The colour of a pixel of an encoded image, read back by decoding it.
  */
 export async function colorAt(contents: Buffer, x: number, y: number): Promise<IPixel> {
+    const sharp = await sharpFactory();
     const { data, info } = await sharp(contents).toColourspace('srgb').raw().toBuffer({ resolveWithObject: true });
     const offset = (y * info.width + x) * info.channels;
 
@@ -69,6 +100,8 @@ export async function colorAt(contents: Buffer, x: number, y: number): Promise<I
  * A plain image of one colour, encoded as PNG.
  */
 export async function plainPng(width: number, height: number, background: string | { r: number; g: number; b: number; alpha: number }): Promise<Buffer> {
+    const sharp = await sharpFactory();
+
     return await sharp({
         create: {
             width,
@@ -83,6 +116,7 @@ export async function plainPng(width: number, height: number, background: string
  * An animated GIF of plain frames, one per colour.
  */
 export async function animatedGif(width: number, height: number, colors: Array<[number, number, number]>): Promise<Buffer> {
+    const sharp = await sharpFactory();
     const frames = colors.map(([red, green, blue]) => {
         const frame = Buffer.alloc(width * height * 3);
         for (let offset = 0; offset < frame.length; offset += 3) {
