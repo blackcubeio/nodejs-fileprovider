@@ -20,7 +20,7 @@ describe('ImageManagerFactoryCest', () => {
         expect(await processor.isAvailable()).toBe(true);
     });
 
-    it('testCreateWithGdDriver', async () => {
+    it('testCreateWithSharpDriver', async () => {
         const processor = new ImageProcessor(ImageDriver.SHARP);
 
         expect(await processor.isAvailable()).toBe(true);
