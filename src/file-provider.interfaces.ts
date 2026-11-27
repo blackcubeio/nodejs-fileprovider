@@ -4,7 +4,7 @@
  * @link https://www.blackcube.io
  */
 
-import type { FilesystemType, Visibility } from './file-provider.enums';
+import type { FilesystemType, ImageOperation, Visibility } from './file-provider.enums';
 
 /**
  * A local filesystem: its root folder.
@@ -42,6 +42,37 @@ export interface IFileProviderOptions {
     filesystems: Record<string, IFilesystemConfig>;
     defaultAlias?: string;
     tempAlias?: string;
+    /** `sharp`, or absent: `sharp` when it is installed, no image processing otherwise. */
+    imageDriver?: string;
+}
+
+/**
+ * An image operation of the stack with its arguments, the ones of the fluent method that stacked it.
+ */
+export interface IImageOperation {
+    operation: ImageOperation;
+    width?: number | null;
+    height?: number | null;
+    background?: string;
+    /** The watermark: the path of a local file, or its content. */
+    image?: string | Buffer;
+    position?: string;
+    padding?: number;
+    x?: number | null;
+    y?: number | null;
+    angle?: number;
+    direction?: string;
+    amount?: number;
+}
+
+/**
+ * The pixels of one frame between two operations.
+ */
+export interface IImageFrame {
+    data: Buffer;
+    width: number;
+    height: number;
+    channels: 1 | 2 | 3 | 4;
 }
 
 /**
