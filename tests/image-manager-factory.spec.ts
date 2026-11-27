@@ -11,10 +11,13 @@ import { hasSharp, plainPng, sizeOf } from './support/image-helper';
 
 const sharpIt = (await hasSharp()) === true ? it : it.skip;
 
+const withoutSharpIt = (await hasSharp()) === false ? it : it.skip;
+
 /**
  * The port of `tests/Provider/ImageManagerFactoryCest.php`, same names. The Cest chooses a PHP driver (`gd`,
  * `imagick`, `vips`); here the only driver is `sharp`, present or not. The cases that ask for `sharp` are skipped
- * without it.
+ * without it; the case of the driver that is not installed runs only without it, as the Cest skips its own when
+ * `vips` is there.
  */
 describe('ImageManagerFactoryCest', () => {
     sharpIt('testCreateWithAutoDetection', async () => {
@@ -27,6 +30,13 @@ describe('ImageManagerFactoryCest', () => {
         const processor = new ImageProcessor(ImageDriver.SHARP);
 
         expect(await processor.isAvailable()).toBe(true);
+    });
+
+    withoutSharpIt('testCreateWithUnavailableDriverThrowsException', async () => {
+        const processor = new ImageProcessor(ImageDriver.SHARP);
+
+        await expect(processor.isAvailable()).rejects.toBeInstanceOf(ImageProcessorError);
+        await expect(processor.isAvailable()).rejects.toThrow('Driver "sharp" is not available');
     });
 
     it('testCreateWithUnknownDriverThrowsException', () => {
