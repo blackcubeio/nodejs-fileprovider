@@ -24,10 +24,17 @@ export interface IImageSize {
 const fixturesPath = join(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 
 /**
+ * A file of `tests/support/fixtures`.
+ */
+export async function fixture(name: string): Promise<Buffer> {
+    return await readFile(join(fixturesPath, name));
+}
+
+/**
  * The image of the PHP tests: 200 × 150, red on the left, blue on the right.
  */
 export async function testImage(): Promise<Buffer> {
-    return await readFile(join(fixturesPath, 'test-image.jpg'));
+    return await fixture('test-image.jpg');
 }
 
 /**

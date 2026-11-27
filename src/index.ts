@@ -4,6 +4,7 @@
  * @link https://www.blackcube.io
  */
 
+export { CacheFile } from './cache-file';
 export { FileProvider } from './file-provider';
 export {
     FileProviderAlias,

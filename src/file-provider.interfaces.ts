@@ -4,6 +4,7 @@
  * @link https://www.blackcube.io
  */
 
+import type { FileProvider } from './file-provider';
 import type { FilesystemType, ImageOperation, Visibility } from './file-provider.enums';
 
 /**
@@ -79,6 +80,8 @@ export interface IImageFrame {
  * Where the derived files are written and the URL they are served from.
  */
 export interface ICacheFileOptions {
+    /** The provider the source files are read from. */
+    fileProvider: FileProvider;
     /** Absolute folder of the derived files. */
     cachePath?: string;
     /** Public URL of that folder. */
