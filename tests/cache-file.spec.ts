@@ -76,7 +76,8 @@ const PHP_ICONS: Record<string, string> = {
 };
 
 /**
- * The port of `tests/Provider/CacheFileCest.php`, same names. The SVG cases of the Cest come with `svg()`.
+ * The port of `tests/Provider/CacheFileCest.php`: one case per method of the Cest, same name. Where the Cest sets
+ * the path by reflection, the port goes through `from()`.
  */
 describe('CacheFileCest', () => {
     let helper: FilesystemHelper;
@@ -103,6 +104,142 @@ describe('CacheFileCest', () => {
 
     afterEach(async () => {
         await helper.cleanupLocal();
+    });
+
+    it('testSvgReturnsInlineContent', async () => {
+        const result = await createCacheFile().from('@blfs/simple.svg').svg();
+
+        expect(result).toContain('<svg');
+        expect(result).toContain('<circle');
+        expect(result).toContain('fill="red"');
+    });
+
+    it('testSvgWithClassOption', async () => {
+        const result = await createCacheFile().from('@blfs/simple.svg').svg({ class: 'w-5 h-5 text-primary' });
+
+        expect(result).toContain('class="w-5 h-5 text-primary"');
+        expect(result).toContain('<circle');
+    });
+
+    it('testSvgWithMultipleOptions', async () => {
+        const result = await createCacheFile().from('@blfs/simple.svg').svg({
+            class: 'icon',
+            id: 'my-icon',
+            'data-tooltip': 'Hello',
+        });
+
+        expect(result).toContain('class="icon"');
+        expect(result).toContain('id="my-icon"');
+        expect(result).toContain('data-tooltip="Hello"');
+    });
+
+    it('testSvgWithoutOptionsReturnsOriginal', async () => {
+        const result = await createCacheFile().from('@blfs/simple.svg').svg();
+
+        expect(result).toContain('<circle cx="50" cy="50" r="40" fill="red"/>');
+        expect(result).toContain('viewBox="0 0 100 100"');
+    });
+
+    it('testSvgFileReturnsUrl', async () => {
+        const result = await createCacheFile().from('@blfs/simple.svg').svgFile();
+
+        expect(result).toContain('/cache/simple.svg');
+        expect(result).not.toContain('<svg');
+    });
+
+    it('testSvgInlineFalseReturnsUrl', async () => {
+        const cacheFile = createCacheFile().from('@blfs/simple.svg');
+
+        const result = await cacheFile.svg({}, false);
+
+        expect(result).toBe(await cacheFile.svgFile());
+    });
+
+    it('testSvgRepoReturnsInlineContent', async () => {
+        const result = await createCacheFile().from('@blfs/svgrepo.svg').svg();
+
+        expect(result).toContain('<svg');
+        expect(result).toContain('viewBox="0 0 36 36"');
+        expect(result).toContain('fill="#F4900C"');
+        expect(result).toContain('fill="#E1E8ED"');
+    });
+
+    it('testSvgRepoWithClassOverridesExisting', async () => {
+        const result = await createCacheFile().from('@blfs/svgrepo.svg').svg({ class: 'w-5 h-5 text-primary-700' });
+
+        expect(result).toContain('class="w-5 h-5 text-primary-700"');
+        expect(result).not.toContain('iconify iconify--twemoji');
+    });
+
+    it('testSvgRepoWithOptionsPreservesExistingAttributes', async () => {
+        const result = await createCacheFile().from('@blfs/svgrepo.svg').svg({ class: 'custom' });
+
+        expect(result).toContain('aria-hidden="true"');
+        expect(result).toContain('role="img"');
+        expect(result).toContain('preserveAspectRatio="xMidYMid meet"');
+        expect(result).toContain('<path');
+    });
+
+    it('testSvgRepoWithMultipleOptionsOverridesAndAdds', async () => {
+        const result = await createCacheFile().from('@blfs/svgrepo.svg').svg({
+            class: 'icon-small',
+            width: '24px',
+            height: '24px',
+            'aria-label': 'Weather icon',
+        });
+
+        expect(result).toContain('class="icon-small"');
+        expect(result).toContain('width="24px"');
+        expect(result).toContain('height="24px"');
+        expect(result).toContain('aria-label="Weather icon"');
+        expect(result).not.toContain('800px');
+    });
+
+    it('testSvgRepoFileReturnsUrl', async () => {
+        const result = await createCacheFile().from('@blfs/svgrepo.svg').svgFile();
+
+        expect(result).toContain('/cache/svgrepo.svg');
+        expect(result).not.toContain('<svg');
+    });
+
+    it('testSvgWithEmptyPathReturnsEmpty', async () => {
+        expect(await createCacheFile().from('').svg()).toBe('');
+    });
+
+    it('testSvgWithNullPathReturnsEmpty', async () => {
+        expect(await createCacheFile().svg()).toBe('');
+    });
+
+    it('testSvgWithNonExistentFileReturnsEmpty', async () => {
+        expect(await createCacheFile().from('@blfs/does-not-exist.svg').svg()).toBe('');
+    });
+
+    it('testSvgWithoutCachePathThrows', async () => {
+        const cacheFile = new CacheFile({ fileProvider: provider, cacheUrl: '/cache' }).from('@blfs/simple.svg');
+
+        await expect(cacheFile.svg()).rejects.toBeInstanceOf(FileProviderError);
+    });
+
+    it('testSvgWithoutCacheUrlThrows', async () => {
+        const cacheFile = new CacheFile({ fileProvider: provider, cachePath: cacheDir }).from('@blfs/simple.svg');
+
+        await expect(cacheFile.svg()).rejects.toBeInstanceOf(FileProviderError);
+    });
+
+    it('testSvgCachesFileOnDisk', async () => {
+        await createCacheFile().from('@blfs/simple.svg').svg();
+
+        expect((await stat(join(cacheDir, 'simple.svg'))).isFile()).toBe(true);
+    });
+
+    it('testSvgUsesExistingCache', async () => {
+        await createCacheFile().from('@blfs/simple.svg').svg();
+
+        await writeFile(join(cacheDir, 'simple.svg'), '<svg><text>cached</text></svg>');
+
+        const result = await createCacheFile().from('@blfs/simple.svg').svg();
+
+        expect(result).toContain('<text>cached</text>');
     });
 
     it('testThumbnailWithWidthOnlyIsSquare', async () => {
