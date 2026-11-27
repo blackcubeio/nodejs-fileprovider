@@ -10,13 +10,16 @@ import { join } from 'node:path';
 import type { FileProvider } from '../src/file-provider';
 import { ImageProcessorError } from '../src/image-processor.errors';
 import { contentsOf, FilesystemHelper, streamOf } from './support/filesystem-helper';
-import { animatedGif, colorAt, plainPng, sizeOf, testImage } from './support/image-helper';
+import { animatedGif, colorAt, hasSharp, plainPng, sizeOf, testImage } from './support/image-helper';
+
+const sharpDescribe = (await hasSharp()) === true ? describe : describe.skip;
 
 /**
  * The port of `tests/Provider/ImageProcessorCest.php`: one case per method of the Cest, same name. The images are
- * read back with `sharp` where the Cest reads them back with GD.
+ * read back with `sharp` where the Cest reads them back with GD: the whole Cest needs `sharp` and is skipped
+ * without it.
  */
-describe('ImageProcessorCest', () => {
+sharpDescribe('ImageProcessorCest', () => {
     let helper: FilesystemHelper;
     let provider: FileProvider;
 

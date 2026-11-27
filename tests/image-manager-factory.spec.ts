@@ -7,20 +7,23 @@
 import { ImageDriver, MediaType } from '../src/file-provider.enums';
 import { ImageProcessor } from '../src/image-processor';
 import { ImageProcessorError } from '../src/image-processor.errors';
-import { plainPng, sizeOf } from './support/image-helper';
+import { hasSharp, plainPng, sizeOf } from './support/image-helper';
+
+const sharpIt = (await hasSharp()) === true ? it : it.skip;
 
 /**
  * The port of `tests/Provider/ImageManagerFactoryCest.php`, same names. The Cest chooses a PHP driver (`gd`,
- * `imagick`, `vips`); here the only driver is `sharp`, present or not.
+ * `imagick`, `vips`); here the only driver is `sharp`, present or not. The cases that ask for `sharp` are skipped
+ * without it.
  */
 describe('ImageManagerFactoryCest', () => {
-    it('testCreateWithAutoDetection', async () => {
+    sharpIt('testCreateWithAutoDetection', async () => {
         const processor = new ImageProcessor();
 
         expect(await processor.isAvailable()).toBe(true);
     });
 
-    it('testCreateWithSharpDriver', async () => {
+    sharpIt('testCreateWithSharpDriver', async () => {
         const processor = new ImageProcessor(ImageDriver.SHARP);
 
         expect(await processor.isAvailable()).toBe(true);
@@ -30,7 +33,7 @@ describe('ImageManagerFactoryCest', () => {
         expect(() => new ImageProcessor('unknown')).toThrow(ImageProcessorError);
     });
 
-    it('testManagerCanReadImage', async () => {
+    sharpIt('testManagerCanReadImage', async () => {
         const processor = new ImageProcessor(ImageDriver.SHARP);
         const contents = await plainPng(100, 100, '#000000');
 
