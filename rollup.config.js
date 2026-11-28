@@ -29,5 +29,5 @@ export default {
             inlineDynamicImports: true
         }
     ],
-    external: [/^@flystorage\//, /^@aws-sdk\//, /^@xmldom\//, /^node:/, /^file-type/, 'sharp']
+    external: [/^@blackcube\//, /^@flystorage\//, /^@aws-sdk\//, /^@xmldom\//, /^node:/, /^file-type/, 'sharp']
 };
