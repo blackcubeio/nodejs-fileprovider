@@ -8,11 +8,11 @@ import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { phpFloat } from '@blackcube/php-js-toolkit';
 import type { FileProvider } from './file-provider';
 import { ImageFormat } from './file-provider.enums';
 import { FileProviderError } from './file-provider.errors';
 import type { ICacheFileOptions } from './file-provider.interfaces';
-import { phpFloat } from './php-float';
 import { SvgSerializer } from './svg-serializer';
 
 const HASH_LENGTH = 6;
