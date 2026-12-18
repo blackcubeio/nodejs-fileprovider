@@ -1,4 +1,4 @@
-# @blackcube/fileprovider
+# @blackcube/nodejs-fileprovider
 
 Node port of fileprovider (`blackcube/fileprovider`, PHP): several filesystems under aliases, image processing on
 the fly and cached derived files. No framework.
@@ -10,7 +10,7 @@ as the PHP gives for the same calls.
 ## Installation
 
 ```bash
-npm install @blackcube/fileprovider
+npm install @blackcube/nodejs-fileprovider
 ```
 
 Image processing runs on `sharp`, an optional peer dependency (`^0.35.5`):
@@ -24,7 +24,7 @@ Without `sharp` the file operations work and an image is served as it is stored,
 ## Quickstart
 
 ```typescript
-import { CacheFile, FileProvider, FilesystemType } from '@blackcube/fileprovider';
+import { CacheFile, FileProvider, FilesystemType } from '@blackcube/nodejs-fileprovider';
 
 const provider = new FileProvider({
     filesystems: {

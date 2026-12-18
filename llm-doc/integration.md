@@ -8,7 +8,7 @@
 ## Installation
 
 ```bash
-npm install @blackcube/fileprovider
+npm install @blackcube/nodejs-fileprovider
 npm install sharp          # optional: image processing
 ```
 
