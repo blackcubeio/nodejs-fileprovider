@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { phpFloat } from '@blackcube/php-compat';
+import { phpFloat } from '@blackcube/nodejs-php-compat';
 import type { FileProvider } from './file-provider';
 import { ImageFormat } from './file-provider.enums';
 import { FileProviderError } from './file-provider.errors';
