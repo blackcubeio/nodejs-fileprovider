@@ -1,7 +1,7 @@
 # Installation (NestJS)
 
 ```bash
-npm install @blackcube/nodejs-fileprovider
+npm install @blackcube/fileprovider
 npm install sharp          # optional: image processing
 ```
 
@@ -11,7 +11,7 @@ configuration.
 ## Parameters
 
 ```typescript
-import { FileProviderAlias, FilesystemType, type IFileProviderOptions } from '@blackcube/nodejs-fileprovider';
+import { FileProviderAlias, FilesystemType, type IFileProviderOptions } from '@blackcube/fileprovider';
 
 export const fileProviderOptions: IFileProviderOptions = {
     filesystems: {
@@ -47,7 +47,7 @@ export const fileProviderOptions: IFileProviderOptions = {
 
 ```typescript
 import { Module } from '@nestjs/common';
-import { CacheFile, FileProvider } from '@blackcube/nodejs-fileprovider';
+import { CacheFile, FileProvider } from '@blackcube/fileprovider';
 
 @Module({
     providers: [

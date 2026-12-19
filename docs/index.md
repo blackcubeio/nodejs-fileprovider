@@ -27,7 +27,7 @@ local, whatever. One method.
 **CacheFile generates cached URLs.** `cacheFile.from('@blfs/photo.jpg').scale(1024).getUrl()` — deterministic
 filename, the one the PHP gives for the same calls, on-disk cache.
 
-**Uploads land in the temporary store.** `@blackcube/nodejs-resumablejs` serves Resumable.js chunked uploads and
+**Uploads land in the temporary store.** `@blackcube/resumablejs` serves Resumable.js chunked uploads and
 delete on `@bltmp`.
 
 ## Prerequisites

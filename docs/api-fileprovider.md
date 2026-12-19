@@ -417,7 +417,7 @@ The processing of the chain, on `sharp`. The provider builds its own; use it dir
 not stored.
 
 ```typescript
-import { ImageOperation, ImageProcessor } from '@blackcube/nodejs-fileprovider';
+import { ImageOperation, ImageProcessor } from '@blackcube/fileprovider';
 
 const processor = new ImageProcessor();                 // auto-detect
 await processor.isAvailable();                          // false without sharp
