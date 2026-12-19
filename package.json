@@ -1,6 +1,6 @@
 {
     "name": "@blackcube/nodejs-fileprovider",
-    "version": "1.0.0-beta01",
+    "version": "1.0.0",
     "description": "Blackcube file provider: several filesystems under aliases (@blfs, @bltmp), local or S3, image processing and derived files, the port of blackcube/fileprovider",
     "author": "Philippe Gaultier <philippe@blackcube.io>",
     "license": "BSD-3-Clause",
@@ -31,7 +31,7 @@
     ],
     "dependencies": {
         "@aws-sdk/client-s3": "^3.1152.0",
-        "@blackcube/nodejs-php-compat": "^1.0.0-beta01",
+        "@blackcube/nodejs-php-compat": "^1.0.0",
         "@flystorage/aws-s3": "^1.2.0",
         "@flystorage/file-storage": "^1.2.2",
         "@flystorage/local-fs": "^1.2.0",
