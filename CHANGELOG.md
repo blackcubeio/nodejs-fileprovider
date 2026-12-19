@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [1.0.0]
+## [1.0.0] - 2026-12-19
 
 Initial release, published as `@blackcube/nodejs-fileprovider`. It follows the beta named `@blackcube/fileprovider`,
 and replaces `@blackcube/nestjs-fileprovider`: the same provider, without NestJS.
