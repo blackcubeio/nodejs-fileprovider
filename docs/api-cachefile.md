@@ -6,7 +6,7 @@ produce cached URLs for templates and inline SVG content.
 ## Constructor
 
 ```typescript
-import { CacheFile } from '@blackcube/nodejs-fileprovider';
+import { CacheFile } from '@blackcube/fileprovider';
 
 const cacheFile = new CacheFile({
     fileProvider: provider,
