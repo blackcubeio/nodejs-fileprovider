@@ -1,14 +1,14 @@
 # Installation (standalone)
 
 ```bash
-npm install @blackcube/nodejs-fileprovider
+npm install @blackcube/fileprovider
 npm install sharp          # optional: image processing
 ```
 
 ## Configure FileProvider
 
 ```typescript
-import { FileProvider, FilesystemType } from '@blackcube/nodejs-fileprovider';
+import { FileProvider, FilesystemType } from '@blackcube/fileprovider';
 
 const provider = new FileProvider({
     filesystems: {
@@ -44,7 +44,7 @@ const thumbnail = await provider.cover(200, 200).read('@blfs/images/photo.jpg');
 CacheFile requires a cache directory (writable, served by the web server) and its public URL:
 
 ```typescript
-import { CacheFile } from '@blackcube/nodejs-fileprovider';
+import { CacheFile } from '@blackcube/fileprovider';
 
 const cacheFile = new CacheFile({
     fileProvider: provider,
