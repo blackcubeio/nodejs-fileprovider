@@ -6,8 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ## [1.0.0] - 2026-12-19
 
-Initial release, published as `@blackcube/nodejs-fileprovider`. It follows the beta named `@blackcube/fileprovider`,
-and replaces `@blackcube/nestjs-fileprovider`: the same provider, without NestJS.
+Initial release.
 
 - The port of `blackcube/fileprovider` (PHP): several filesystems under aliases (`@blfs`, `@bltmp`), local or S3, every
   operation routed by the prefix of the path; `move` and `copy` from one filesystem to another.
