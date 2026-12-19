@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-19
+
+Initial release, published as `@blackcube/nodejs-fileprovider`. It follows the beta named `@blackcube/fileprovider`,
+and replaces `@blackcube/nestjs-fileprovider`: the same provider, without NestJS.
+
+- The port of `blackcube/fileprovider` (PHP): several filesystems under aliases (`@blfs`, `@bltmp`), local or S3, every
+  operation routed by the prefix of the path; `move` and `copy` from one filesystem to another.
+- `FileProvider`: `read`, `readStream`, `write`, `writeStream`, `delete`, `deleteDirectory`, `createDirectory`, `copy`,
+  `move`, `fileExists`, `directoryExists`, `has`, `mimeType`, `fileSize`, `lastModified`, `visibility`,
+  `setVisibility`, `listContents`, `extractPaths`, `canHandle`, `addFilesystem`.
+- Image processing on `sharp`, an optional peer dependency: `scale`, `cover`, `pad`, `crop`, `rotate`, `flip`,
+  `grayscale`, `blur`, `watermark`, `quality`, `format`, chained and applied by `read` and `write`.
+- `CacheFile`: the URL of a derived file under the name the PHP gives for the same calls, `thumbnail` with the icons
+  of the file types, `svg` and `svgFile`.
+- Errors: `FileProviderError` (extends `FlystorageError`), `ImageProcessorError`.
+- Documentation: `docs/` for developers, `llm-doc/` for LLMs, shipped in the package.
+- Tested on real filesystems and real images, one spec file per Cest of the PHP package.
