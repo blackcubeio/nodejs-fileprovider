@@ -12,7 +12,7 @@ npm install @blackcube/nodejs-fileprovider
 npm install sharp          # optional: image processing
 ```
 
-- `sharp` is an optional peer dependency (`package.json:42-50`). Without it the file operations work and an image is served as it is stored.
+- `sharp` is an optional peer dependency (`package.json:53-60`). Without it the file operations work and an image is served as it is stored.
 - The S3 client, the local adapter, `file-type` and the XML parser come with the package.
 
 ## What the application provides
@@ -39,14 +39,15 @@ The values stored in a Blackcube database are `@blfs/…` paths: give them to `c
 
 ## Build
 
-| Script (`package.json:52-58`) | Does |
+| Script (`package.json:61-68`) | Does |
 |---|---|
 | `npm run build` | `rimraf ./dist`, `tsc --emitDeclarationOnly`, `rollup -c`: `dist/index.cjs`, `dist/index.es.js`, `dist/types/`, `dist/resources/filetypes/` |
 | `npm test` | Jest in ES-module mode |
+| `npm publish` | `prepublishOnly`: `npm run build` first, so the published `dist/` is built from the published `src/` |
 
 ## Tests
 
-- Real local filesystems in a temporary folder, real images, no mock. 10 spec files, one per Cest of the PHP package, same case names; on 2026-12-08: 215 tests passed, 16 skipped.
+- Real local filesystems in a temporary folder, real images, no mock. 10 spec files, one per Cest of the PHP package, same case names; on 2026-12-19: 215 tests passed, 16 skipped.
 - The cases that process an image are skipped without `sharp` (`tests/support/image-helper.ts:32`).
 - The S3 cases need a storage described by `FILESYSTEM_S3_BUCKET`, `FILESYSTEM_S3_KEY`, `FILESYSTEM_S3_SECRET`, `FILESYSTEM_S3_REGION`, `FILESYSTEM_S3_ENDPOINT`, `FILESYSTEM_S3_PATH_STYLE`; they are skipped without `FILESYSTEM_S3_BUCKET` (`tests/support/filesystem-helper.ts:76-78`).
 - `tests/support/fixtures/`: `test-image.jpg`, `watermark.png`, two SVG files, `php-svg.json` (what PHP returned for the SVG cases).
