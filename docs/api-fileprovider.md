@@ -432,3 +432,18 @@ A driver other than `sharp` throws an `ImageProcessorError` (`Unknown driver: gd
 |-------|-------------|
 | `FileProviderError` | Filesystem alias not found, no filesystem, unknown filesystem type, missing source between two filesystems, cache not configured (extends `FlystorageError` of `@flystorage/file-storage`) |
 | `ImageProcessorError` | An image that cannot be processed; the error of `sharp` is its `cause` |
+| `PathTraversalDetected` | The error of `@flystorage/file-storage` for a path that leaves the root of its filesystem (`@bltmp/../x`), re-exported: the `cause` of the `FlystorageError` the operation raises |
+
+```typescript
+import { PathTraversalDetected } from '@blackcube/fileprovider';
+
+try {
+    await fileProvider.delete(name);
+} catch (error: unknown) {
+    if (error instanceof Error && error.cause instanceof PathTraversalDetected) {
+        // the name climbs out of its filesystem: nothing was touched, the request is refused
+    } else {
+        throw error;
+    }
+}
+```

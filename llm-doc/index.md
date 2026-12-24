@@ -7,13 +7,13 @@
 | | |
 |---|---|
 | Package | `@blackcube/fileprovider` |
-| Entry | the package root only; ES module and CommonJS; 12 runtime exports (`src/index.ts`) |
+| Entry | the package root only; ES module and CommonJS; 13 runtime exports (`src/index.ts`) |
 | Provider | `FileProvider` |
 | Cache | `CacheFile` |
 | Images | `ImageProcessor` |
 | Enums | `FileProviderAlias` (`FS = '@blfs'`, `TMP = '@bltmp'`), `FilesystemType` (`LOCAL = 'local'`, `S3 = 's3'`), `ImageDriver` (`SHARP`), `ImageFormat`, `ImageOperation`, `MediaType`, `Visibility` (`PUBLIC`, `PRIVATE`) |
 | Types | `IFileProviderOptions`, `IFilesystemConfig`, `ILocalFilesystemConfig`, `IS3FilesystemConfig`, `ICacheFileOptions`, `IImageOperation`, `IListEntry` |
-| Errors | `FileProviderError` (extends `FlystorageError`), `ImageProcessorError` (extends `Error`) |
+| Errors | `FileProviderError` (extends `FlystorageError`), `ImageProcessorError` (extends `Error`); re-exported from `@flystorage/file-storage`: `PathTraversalDetected` (extends `Error`) |
 | Requires | `@flystorage/file-storage` ^1.2.2, `@flystorage/local-fs` ^1.2.0, `@flystorage/aws-s3` ^1.2.0, `@aws-sdk/client-s3`, `file-type` ^21.0.0, `@xmldom/xmldom` ^0.9.12, `@blackcube/php-compat` (`package.json:32-40`); optional peer `sharp` ^0.35.5 for image processing |
 | PHP counterpart | `blackcube/fileprovider` |
 | License | BSD-3-Clause |
