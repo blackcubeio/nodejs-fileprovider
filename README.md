@@ -44,7 +44,8 @@ const url = await cacheFile.from('@blfs/images/photo.jpg').scale(1600).getUrl();
 | [docs/api-fileprovider.md](docs/api-fileprovider.md) | the file operations, the image processing, the filesystems |
 | [docs/api-cachefile.md](docs/api-cachefile.md) | the derived files, the thumbnails, the SVG inlined |
 
-The errors: `FileProviderError` (extends `FlystorageError`), `ImageProcessorError`.
+The errors: `FileProviderError` (extends `FlystorageError`), `ImageProcessorError`; `PathTraversalDetected` of
+`@flystorage/file-storage` is re-exported — the `cause` of the error raised for a path that leaves its filesystem.
 
 ## Related packages
 
