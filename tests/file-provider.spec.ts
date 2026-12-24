@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { FileStorage, FlystorageError } from '@flystorage/file-storage';
 import { FileProvider } from '../src/file-provider';
 import { FileProviderError } from '../src/file-provider.errors';
+import { PathTraversalDetected } from '../src/index';
 import { contentsOf, FilesystemHelper, streamOf } from './support/filesystem-helper';
 
 /**
@@ -395,6 +396,30 @@ describe('FileProvider — rules of the port', () => {
 
         expect(await provider.fileExists('@blfs/y.txt')).toBe(true);
         expect(await provider.fileExists('@blfs/d/x.txt')).toBe(true);
+    });
+
+    it('exports the error of a path that leaves the root: the cause of what the operation raises', async () => {
+        const catchError = (operation: Promise<unknown>): Promise<unknown> => {
+            return operation.then(() => {
+                return undefined;
+            }, (error: unknown) => {
+                return error;
+            });
+        };
+        const climbs = [
+            await catchError(provider.fileExists('@bltmp/../outside.txt')),
+            await catchError(provider.write('@bltmp/../outside.txt', 'content')),
+            await catchError(provider.delete('@bltmp/sub/../../outside.txt')),
+        ];
+        const missing = await catchError(provider.read('@bltmp/missing.txt'));
+
+        for (const error of climbs) {
+            expect(error).toBeInstanceOf(FlystorageError);
+            expect((error as Error).cause).toBeInstanceOf(PathTraversalDetected);
+        }
+
+        expect(missing).toBeInstanceOf(FlystorageError);
+        expect((missing as Error).cause).not.toBeInstanceOf(PathTraversalDetected);
     });
 
     it('raises when no filesystem is configured', async () => {

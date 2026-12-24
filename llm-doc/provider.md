@@ -51,6 +51,7 @@ Local files are written `0644` (public) or `0600` (private), directories `0755` 
 
 - An operation on a path whose alias — or the default alias — has no filesystem → `FileProviderError: Unknown filesystem alias: @blfs`.
 - A provider without any filesystem → `FileProviderError: No filesystems configured.` (`:634-637`).
+- A path that leaves the root of its filesystem (`@bltmp/../x`, `@bltmp/sub/../../x`) → the `FlystorageError` of the operation, its `cause` a `PathTraversalDetected` — the class of `@flystorage/file-storage`, re-exported by the package for `error.cause instanceof PathTraversalDetected` (measured on `fileExists`, `write`, `delete`). `@blfs/a/../y.txt` stays inside: written as `y.txt`.
 
 ## Operations
 

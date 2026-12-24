@@ -27,3 +27,6 @@ export {
 } from './file-provider.interfaces';
 export { ImageProcessor } from './image-processor';
 export { ImageProcessorError } from './image-processor.errors';
+// The error of flystorage for a path that leaves the root of its filesystem — the `cause` of the error an operation
+// raises then: re-exported for an `instanceof` on the class the provider itself is built on.
+export { PathTraversalDetected } from '@flystorage/file-storage';

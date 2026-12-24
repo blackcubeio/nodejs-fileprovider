@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-24
+
+- `PathTraversalDetected` of `@flystorage/file-storage` is re-exported: the `cause` of the error an operation raises
+  for a path that leaves the root of its filesystem, for an `instanceof` instead of a class name compared as a string.
+- `@blackcube/php-compat` is required in `^1.0`.
+
 ## [1.0.0] - 2026-12-19
 
 Initial release.

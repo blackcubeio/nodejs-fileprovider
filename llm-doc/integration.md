@@ -47,7 +47,7 @@ The values stored in a Blackcube database are `@blfs/…` paths: give them to `c
 
 ## Tests
 
-- Real local filesystems in a temporary folder, real images, no mock. 10 spec files, one per Cest of the PHP package, same case names; on 2026-12-19: 215 tests passed, 16 skipped.
+- Real local filesystems in a temporary folder, real images, no mock. 10 spec files, one per Cest of the PHP package, same case names; on 2026-12-24: 216 tests passed, 16 skipped.
 - The cases that process an image are skipped without `sharp` (`tests/support/image-helper.ts:32`).
 - The S3 cases need a storage described by `FILESYSTEM_S3_BUCKET`, `FILESYSTEM_S3_KEY`, `FILESYSTEM_S3_SECRET`, `FILESYSTEM_S3_REGION`, `FILESYSTEM_S3_ENDPOINT`, `FILESYSTEM_S3_PATH_STYLE`; they are skipped without `FILESYSTEM_S3_BUCKET` (`tests/support/filesystem-helper.ts:76-78`).
 - `tests/support/fixtures/`: `test-image.jpg`, `watermark.png`, two SVG files, `php-svg.json` (what PHP returned for the SVG cases).
